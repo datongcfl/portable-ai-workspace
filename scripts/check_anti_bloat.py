@@ -23,7 +23,8 @@ SKIP_DIRS = {".git", "node_modules", "__pycache__", "_archive", "_backups",
 def root():
     env = Path(__file__).parent.parent / "workspace.env"
     if env.exists():
-        for line in env.read_text(encoding="utf-8").splitlines():
+        # utf-8-sig 自动去除 BOM，兼容 init.bat(ANSI)/init.ps1(UTF8 BOM) 两种生成方式
+        for line in env.read_text(encoding="utf-8-sig").splitlines():
             if line.startswith("WORKSPACE_ROOT="):
                 return Path(line.split("=", 1)[1])
     return Path(__file__).parent.parent

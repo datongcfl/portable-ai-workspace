@@ -1,8 +1,9 @@
-﻿# 便携 AI 工作区 - 初始化脚本（PowerShell 版，盘符无关）
+# 便携 AI 工作区 - 初始化脚本（PowerShell 版，盘符无关）
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $EnvContent = "WORKSPACE_ROOT=$Root`r`nGENERATED_AT=$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')`r`n"
-Set-Content -Path (Join-Path $Root "workspace.env") -Value $EnvContent -Encoding UTF8
+# UTF8 无 BOM 写入，避免 BOM 前缀导致解析失败（与 init.bat 生成的编码保持一致）
+[System.IO.File]::WriteAllText((Join-Path $Root "workspace.env"), $EnvContent, (New-Object System.Text.UTF8Encoding($false)))
 Write-Host ""
 Write-Host "============================================" -ForegroundColor Cyan
 Write-Host "  便携 AI 工作区 - 初始化完成" -ForegroundColor Cyan
