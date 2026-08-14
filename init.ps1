@@ -1,8 +1,9 @@
-# 便携 AI 工作区 - 初始化脚本（PowerShell 版，盘符无关）
+﻿# 便携 AI 工作区 - 初始化脚本（PowerShell 版，盘符无关）
+# 本文件必须保存为 UTF-8 with BOM，Windows PowerShell 5.1 才能正确读取中文。
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $EnvContent = "WORKSPACE_ROOT=$Root`r`nGENERATED_AT=$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')`r`n"
-# UTF8 无 BOM 写入，避免 BOM 前缀导致解析失败（与 init.bat 生成的编码保持一致）
+# 生成的 workspace.env 用 UTF-8 无 BOM（Python 侧用 utf-8-sig 读取兼容）
 [System.IO.File]::WriteAllText((Join-Path $Root "workspace.env"), $EnvContent, (New-Object System.Text.UTF8Encoding($false)))
 Write-Host ""
 Write-Host "============================================" -ForegroundColor Cyan

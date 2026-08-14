@@ -1,5 +1,40 @@
+# ---- 运行时生成 ----
 workspace.env
+
+# ---- 敏感文件（密钥/凭证/数据库/生产日志，严禁进 git）----
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+*.crt
+*.cer
+id_rsa
+id_rsa.pub
+*.db
+*.sqlite
+*.sqlite3
+*.log
+
+# ---- 本地目录（日志/备份/归档/临时）----
+_logs/
+_backups/
+_archive/
+_tmp/
+
+# ---- Python ----
 __pycache__/
 *.pyc
+.pytest_cache/
+.mypy_cache/
+.venv/
+venv/
+
+# ---- Node ----
 node_modules/
+
+# ---- 系统/编辑器 ----
 .DS_Store
+Thumbs.db

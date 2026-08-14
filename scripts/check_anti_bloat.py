@@ -15,37 +15,65 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 CODE_EXTS = {".py", ".js", ".ts", ".tsx", ".jsx", ".java", ".go", ".rs",
-             ".c", ".cpp", ".sh", ".ps1", ".bat", ".sql", ".html", ".css", ".vue"}
-SKIP_DIRS = {".git", "node_modules", "__pycache__", "_archive", "_backups",
-             "dist", "build", ".venv", ".gitkeep"}
+             ".c", ".cpp", ".h", ".hpp", ".cs", ".kt", ".php", ".rb", ".swift",
+             ".sh", ".ps1", ".bat", ".cmd", ".sql", ".html", ".css", ".vue",
+             ".svelte", ".mjs", ".cjs"}
+SKIP_DIR_NAMES = {".git", "node_modules", "__pycache__", "_archive", "_backups",
+                  "dist", "build", ".venv", "venv", ".pytest_cache", ".mypy_cache",
+                  ".tox", "coverage", "htmlcov"}
+SKIP_FILE_NAMES = {".gitkeep", ".DS_Store", "Thumbs.db"}
 
 
 def root():
-    env = Path(__file__).parent.parent / "workspace.env"
+    """工作区根 = 脚本所在仓库根（scripts/ 的上一级），天然盘符无关。
+
+    不信任 workspace.env 里的 WORKSPACE_ROOT（可能过期/被篡改导致扫描仓库外
+    目录）；仅在其存在且不一致时给出警告，仍强制使用脚本根。
+    """
+    script_root = Path(__file__).parent.parent
+    env = script_root / "workspace.env"
     if env.exists():
-        # utf-8-sig 自动去除 BOM，兼容 init.bat(ANSI)/init.ps1(UTF8 BOM) 两种生成方式
         for line in env.read_text(encoding="utf-8-sig").splitlines():
             if line.startswith("WORKSPACE_ROOT="):
-                return Path(line.split("=", 1)[1])
-    return Path(__file__).parent.parent
+                v = line.split("=", 1)[1].strip()
+                if v and Path(v).resolve() != script_root.resolve():
+                    print(f"[WARN] workspace.env 根路径与脚本所在仓库不一致，已忽略: {v}")
+                break
+    return script_root
 
 
 def main():
     root_dir = root()
     print(f"体检工作区: {root_dir}")
     issues = []
-    for f in root_dir.rglob("*"):
-        if not f.is_file() or f.name in SKIP_DIRS:
+    warnings = []
+    for f in sorted(root_dir.rglob("*")):
+        try:
+            if not f.is_file():
+                continue
+        except OSError as e:
+            warnings.append(f"无法访问 {f}: {e}")
             continue
-        if any(part in SKIP_DIRS for part in f.parts):
+        try:
+            rel = f.relative_to(root_dir)
+        except ValueError:
+            warnings.append(f"无法计算相对路径: {f}")
             continue
-        rel = f.relative_to(root_dir)
-        size = f.stat().st_size
+        # 用相对路径判断 SKIP，避免上级目录名恰好命中而误跳过整个工作区
+        if f.name in SKIP_FILE_NAMES or any(part in SKIP_DIR_NAMES for part in rel.parts):
+            continue
+        try:
+            size = f.stat().st_size
+        except OSError as e:
+            warnings.append(f"无法读取大小: {rel} ({e})")
+            continue
         suffix = f.suffix.lower()
         if suffix in CODE_EXTS:
             try:
-                lines = sum(1 for _ in open(f, encoding="utf-8", errors="ignore"))
-            except Exception:
+                with open(f, encoding="utf-8", errors="ignore") as fh:
+                    lines = sum(1 for _ in fh)
+            except OSError as e:
+                warnings.append(f"无法读取源码: {rel} ({e})")
                 continue
             if lines > 800:
                 issues.append(f"RED   源码超硬上限(>800行): {rel} ({lines} 行)")
@@ -55,6 +83,10 @@ def main():
             issues.append(f"ORANGE Markdown 超 50KB: {rel} ({size // 1024} KB)")
         elif suffix not in CODE_EXTS and size > 1024 * 1024:
             issues.append(f"RED   大文件超 1MB: {rel} ({size // 1024 // 1024} MB)")
+    if warnings:
+        print(f"\n发现 {len(warnings)} 个读取警告：")
+        for w in warnings:
+            print("  " + w)
     if issues:
         print(f"\n发现 {len(issues)} 个膨胀问题：")
         for i in issues:
